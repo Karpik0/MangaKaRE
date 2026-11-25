@@ -1,0 +1,119 @@
+@startuml
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Диаграмма последовательности 4: Прецедент «Покупка товара в магазине» (включая А1–А4)
+
+actor "Читатель (Reader)" as User
+boundary "ShopPage <<UI>>" as ShopUI
+entity "Shop" as ShopEnt
+entity "CollectibleCard" as CardEnt
+control "PurchaseService <<service>>" as BuySvc
+entity "Wallet" as WalletEnt
+entity "Product" as ProdEnt
+entity "Inventory" as InvEnt
+entity "Purchase" as PurchaseEnt
+entity "Reader" as ReaderEnt
+entity "VirtualRoom" as RoomEnt
+control "CardMarketService <<service>>" as MarketSvc
+boundary "NotificationPanel <<UI>>" as NotifUI
+
+User -> ShopUI : show(reader)
+activate ShopUI
+ShopUI -> WalletEnt : getBalance()
+activate WalletEnt
+WalletEnt --> ShopUI : balance : int
+deactivate WalletEnt
+
+User -> ShopUI : selectCategory(category)
+ShopUI -> ShopEnt : getProducts(category)
+activate ShopEnt
+ShopEnt --> ShopUI : products : List<Product>
+deactivate ShopEnt
+
+User -> ShopUI : selectProduct(product)
+ShopUI -> BuySvc : checkAvailability(product)
+activate BuySvc
+opt product instanceof CollectibleCard
+    BuySvc -> CardEnt : isSoldOut()
+    activate CardEnt
+    CardEnt --> BuySvc : soldOut : boolean
+    deactivate CardEnt
+end
+BuySvc --> ShopUI : isAvailable : boolean
+deactivate BuySvc
+
+alt А1: isAvailable == false
+    ShopUI -> NotifUI : show("Тираж карточки исчерпан, покупка недоступна", 5)
+    opt searchSecondaryMarket == true
+        User -> MarketSvc : getListings()
+        activate MarketSvc
+        MarketSvc --> User : listings : List<CardListing>
+        deactivate MarketSvc
+    end
+else isAvailable == true
+    User -> ShopUI : clickBuy()
+    ShopUI -> BuySvc : checkFunds(reader, product)
+    activate BuySvc
+    BuySvc -> WalletEnt : hasEnough(product.price)
+    activate WalletEnt
+    WalletEnt --> BuySvc : hasFunds : boolean
+    deactivate WalletEnt
+    BuySvc --> ShopUI : hasFunds : boolean
+    deactivate BuySvc
+
+    alt А2: hasFunds == false
+        ShopUI -> NotifUI : show("На балансе недостаточно внутренней валюты", 5)
+    else hasFunds == true
+        ShopUI -> ReaderEnt : buyProduct(product)
+        activate ReaderEnt
+        ReaderEnt -> BuySvc : buy(reader, product)
+        activate BuySvc
+
+        BuySvc -> WalletEnt : deduct(product.price)
+
+        BuySvc -> ProdEnt : deliverTo(reader)
+        activate ProdEnt
+        ProdEnt -> InvEnt : add(product)
+        deactivate ProdEnt
+
+        create PurchaseEnt
+        BuySvc -> PurchaseEnt : <<create>>(product.price, now)
+        activate PurchaseEnt
+        PurchaseEnt --> BuySvc : newPurchase : Purchase
+        deactivate PurchaseEnt
+
+        BuySvc --> ReaderEnt : newPurchase : Purchase
+        deactivate BuySvc
+        ReaderEnt --> ShopUI : newPurchase : Purchase
+        deactivate ReaderEnt
+
+        ShopUI -> WalletEnt : getBalance()
+        activate WalletEnt
+        WalletEnt --> ShopUI : updatedBalance : int
+        deactivate WalletEnt
+
+        ShopUI -> NotifUI : show("Покупка успешно совершена!", 5)
+
+        opt А3: product instanceof ProfileItem
+            User -> ReaderEnt : placeItemInRoom(product)
+            activate ReaderEnt
+            ReaderEnt -> RoomEnt : placeItem(product)
+            activate RoomEnt
+            RoomEnt --> ReaderEnt : placed : boolean
+            deactivate RoomEnt
+            ReaderEnt --> User : placed : boolean
+            deactivate ReaderEnt
+        end
+
+        opt А4: product instanceof CollectibleCard
+            User -> MarketSvc : putOnSale(reader, product, saleType)
+            activate MarketSvc
+            MarketSvc --> User : createdListing : CardListing
+            deactivate MarketSvc
+        end
+    end
+end
+deactivate ShopUI
+@enduml

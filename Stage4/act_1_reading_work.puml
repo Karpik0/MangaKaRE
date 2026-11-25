@@ -1,0 +1,153 @@
+@startuml
+title Диаграмма активности 1: Прецедент «Чтение произведения» (включая А1–А7)
+
+|Читатель (Reader)|
+start
+:CatalogPage.openCatalog();
+
+if (if (catalogAction == FILTER)) then (true [А1])
+  :CatalogPage.applyFilter(genre, status, rating);
+  |Система (CatalogPage & Catalog)|
+  :works = Catalog.filterWorks(genre, status, rating);
+  |Читатель (Reader)|
+elseif (else if (catalogAction == SEARCH)) then (true [А2])
+  :CatalogPage.searchByQuery(query);
+  |Система (CatalogPage & Catalog)|
+  :works = Catalog.findWorksByQuery(query);
+  |Читатель (Reader)|
+else (else)
+endif
+
+:CatalogPage.selectWork(workId);
+
+|Система (WorkPage & Сервисы)|
+:WorkPage.showDescription();
+
+|Читатель (Reader)|
+while (while (pageAction != READ)) is (true)
+  if (if (pageAction == ADD_TO_FAVORITES)) then (true [А3])
+    :WorkPage.clickAddToFavorites();
+    |Система (WorkPage & Сервисы)|
+    :Reader.addToFavorites(work);
+    |Читатель (Reader)|
+  elseif (else if (pageAction == VIEW_REVIEWS)) then (true [А4])
+    :WorkPage.showReviews();
+  elseif (else if (pageAction == VIEW_COMMENTS)) then (true [А4])
+    :WorkPage.showComments();
+  elseif (else if (pageAction == DOWNLOAD_OFFLINE)) then (true [А6])
+    :WorkPage.clickDownloadChapters(chapters);
+    |Система (WorkPage & Сервисы)|
+    :OfflineStorageService.downloadChapters(chapters);
+    |Читатель (Reader)|
+  else (else)
+  endif
+endwhile (false)
+
+:WorkPage.clickRead();
+
+|Система (WorkPage & Сервисы)|
+if (if (progress != null)) then (true)
+  :chapter = Work.getChapter(progress.currentChapter);
+else (else)
+  :chapter = Work.getFirstChapter();
+  :progress = new ReadingProgress();
+endif
+
+:accessGranted = PaidContentSettings.hasAccess(reader, chapter);
+
+if (if (accessGranted == false)) then (true [А7])
+  :NotificationPanel.show("Доступ к платной главе ограничен", 5);
+  |Читатель (Reader)|
+  if (if (accessType == SUBSCRIPTION)) then (true)
+    :Reader.subscribe(author);
+    |Система (WorkPage & Сервисы)|
+    :accessGranted = PaidContentSettings.hasAccess(reader, chapter);
+    |Читатель (Reader)|
+  elseif (else if (accessType == CROWDFUNDING)) then (true)
+    :Reader.contributeToCampaign(campaign, amount);
+    |Система (WorkPage & Сервисы)|
+    :accessGranted = PaidContentSettings.hasAccess(reader, chapter);
+    |Читатель (Reader)|
+  else (else)
+    stop
+  endif
+  |Система (WorkPage & Сервисы)|
+  if (if (accessGranted == false)) then (true)
+    stop
+  else (else)
+  endif
+else (else)
+endif
+
+:Reader.readWork(work);
+:ReadingScreen.openAtProgress(progress);
+
+repeat
+  |Читатель (Reader)|
+  if (if (downloadInReader == true)) then (true [А6])
+    |Система (WorkPage & Сервисы)|
+    :OfflineStorageService.downloadChapters(chapters);
+    |Читатель (Reader)|
+  else (else)
+  endif
+
+  if (if (isAudioMode == false && selectFromTOC == false)) then (true)
+    :ReadingScreen.nextPage();
+    |Система (WorkPage & Сервисы)|
+    :pageText = Chapter.getPage(progress.currentPage);
+    |Читатель (Reader)|
+  elseif (else if (isAudioMode == false && selectFromTOC == true)) then (true)
+    :ReadingScreen.selectChapterFromTOC(chapterNumber);
+    |Система (WorkPage & Сервисы)|
+    :chapter = TableOfContents.goToChapter(chapterNumber);
+    |Читатель (Reader)|
+  else (else [А5])
+    :ReadingScreen.toggleAudioMode();
+    |Система (WorkPage & Сервисы)|
+    :AudioPlayerService.playAudioFromProgress(progress);
+    |Читатель (Reader)|
+    :ReadingScreen.toggleAudioMode();
+    |Система (WorkPage & Сервисы)|
+    :AudioPlayerService.pauseAndSavePosition(progress);
+  endif
+
+  |Система (WorkPage & Сервисы)|
+  if (if (isOffline == true)) then (true [А6])
+    :OfflineStorageService.saveLocalProgress(progress);
+  else (else)
+    :ReadingProgress.saveProgress(chapter.number, progress.currentPage, progress.audioPositionSec);
+  endif
+
+  if (if (progress.isChapterFinished == true)) then (true)
+    :AnalyticsService.recordReading(chapter, true);
+    :Reader.addExperience(exp);
+    :levelUpStatus = Reader.checkLevelUp();
+    :nextChapter = Work.getChapter(chapter.number + 1);
+    if (if (nextChapter != null)) then (true)
+      :chapter = nextChapter;
+      :accessGranted = PaidContentSettings.hasAccess(reader, chapter);
+      if (if (accessGranted == false)) then (true [А7])
+        :NotificationPanel.show("Доступ к следующей главе ограничен", 5);
+        :continueReading = false;
+      else (else)
+      endif
+    else (else)
+      :continueReading = false;
+    endif
+  else (else)
+  endif
+
+  |Читатель (Reader)|
+repeat while (while (continueReading == true)) is (true) not (false)
+
+:ReadingScreen.exitReading();
+
+|Система (WorkPage & Сервисы)|
+if (if (isOffline == true)) then (true [А6])
+  :OfflineStorageService.saveLocalProgress(progress);
+else (else)
+  :ReadingProgress.saveProgress(chapter.number, progress.currentPage, progress.audioPositionSec);
+  :OfflineStorageService.syncWithServer(progress);
+endif
+stop
+@enduml

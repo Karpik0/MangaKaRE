@@ -1,0 +1,39 @@
+@startuml
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  ArrowColor Black
+}
+
+title Диаграмма состояний 1: Жизненный цикл объекта класса CrowdfundingCampaign
+
+[*] --> Active : <<create>>(goal, sponsorContent)\n[goal > 0 && !CrowdfundingService.isSponsorContentEmpty(sponsorContent)]\n/ collectedAmount = 0
+
+state "Active" as Active {
+  Active : {collectedAmount < goal}
+}
+
+state checkGoal <<choice>>
+
+Active --> checkGoal : addContribution(contribution)\n[contribution.amount > 0]\n/ collectedAmount += contribution.amount
+
+checkGoal --> Active : [isGoalReached() == false]
+checkGoal --> GoalReached : [isGoalReached() == true]
+
+Active --> Revoked : Publisher.revokeWork(work)
+
+state "GoalReached" as GoalReached {
+  GoalReached : {collectedAmount >= goal && isGoalReached() == true}
+}
+
+GoalReached --> Completed : Author.uploadChapters(work, chapters)\n[chapters != null && chapters.size() > 0]
+GoalReached --> Revoked : Publisher.revokeWork(work)
+
+state "Revoked" as Revoked
+state "Completed" as Completed {
+  Completed : {collectedAmount >= goal}
+}
+
+Revoked --> [*]
+Completed --> [*]
+@enduml

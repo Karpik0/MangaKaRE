@@ -1,0 +1,67 @@
+@startuml
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Диаграмма последовательности 2: Прецедент «Создание книжного клуба» (включая А1 и А2)
+
+actor "Читатель (Reader)" as User
+boundary "MainMenu <<UI>>" as MenuUI
+boundary "ClubCreationForm <<UI>>" as FormUI
+boundary "NotificationPanel <<UI>>" as NotifUI
+entity "Reader" as ReaderEnt
+control "ClubService <<service>>" as ClubSvc
+entity "BookClub" as ClubEnt
+
+User -> MenuUI : openBookClubsSection()
+activate MenuUI
+User -> MenuUI : clickCreateClub()
+MenuUI -> FormUI : show()
+deactivate MenuUI
+activate FormUI
+
+loop clubCreated == false && formAction != CANCEL
+    alt А1: formAction == CANCEL
+        User -> FormUI : cancel()
+        FormUI -> ClubSvc : getClubs()
+        activate ClubSvc
+        ClubSvc --> FormUI : clubs : List<BookClub>
+        deactivate ClubSvc
+    else formAction == SUBMIT
+        User -> FormUI : submit()
+        FormUI -> ClubSvc : isNameTaken(nameField)
+        activate ClubSvc
+        ClubSvc --> FormUI : nameTaken : boolean
+        deactivate ClubSvc
+
+        alt А2: nameTaken == true
+            FormUI -> NotifUI : show("Клуб с таким названием уже существует", 5)
+        else nameTaken == false
+            FormUI -> ReaderEnt : createClub(nameField, descriptionField, topicField, selectedJoinType)
+            activate ReaderEnt
+            ReaderEnt -> ClubSvc : createClub(reader, nameField, descriptionField, topicField, selectedJoinType)
+            activate ClubSvc
+
+            create ClubEnt
+            ClubSvc -> ClubEnt : <<create>>(nameField, descriptionField, topicField, selectedJoinType)
+            activate ClubEnt
+            ClubEnt --> ClubSvc : createdClub : BookClub
+            deactivate ClubEnt
+
+            ClubSvc -> ClubEnt : assignAdministrator(reader)
+            ClubSvc -> ClubEnt : addMember(reader)
+            activate ClubEnt
+            ClubEnt --> ClubSvc : added : boolean
+            deactivate ClubEnt
+
+            ClubSvc --> ReaderEnt : createdClub : BookClub
+            deactivate ClubSvc
+            ReaderEnt --> FormUI : createdClub : BookClub
+            deactivate ReaderEnt
+
+            FormUI -> NotifUI : show("Клуб был создан успешно", 5)
+        end
+    end
+end
+deactivate FormUI
+@enduml

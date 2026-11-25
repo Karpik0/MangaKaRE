@@ -1,0 +1,59 @@
+@startuml
+skinparam shadowing false
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  ArrowColor Black
+}
+
+title Диаграмма состояний 2: Жизненный цикл объекта класса Reader
+
+[*] --> Idle : <<create>>(id, username)\n/ level = 1; experience = 0
+
+state "Idle" as Idle {
+  Idle : {level >= 1 && experience >= 0}
+  Idle : addToFavorites(work) [!favorites.contains(work)] / favorites.add(work)
+  Idle : createClub(name, desc, topic, type)
+  Idle : joinClub(club)
+  Idle : buyProduct(product)
+  Idle : placeItemInRoom(item)
+  Idle : subscribe(author)
+  Idle : sendDonation(author, amount)
+  Idle : contributeToCampaign(campaign, amount)
+  Idle : completeQuest(quest) / addExperience(quest.expReward); checkLevelUp()
+}
+
+Idle --> Reading : readWork(work)\n[PaidContentSettings.hasAccess(this, chapter) == true]
+
+state "Reading" as Reading {
+  state "TextMode" as TextMode {
+    TextMode : Chapter.getPage(progress.currentPage)
+    TextMode : TableOfContents.goToChapter(chapterNumber)
+  }
+
+  state "AudioMode" as AudioMode {
+    AudioMode : do / AudioPlayerService.playAudioFromProgress(progress)
+  }
+
+  [*] --> TextMode
+  TextMode --> AudioMode : AudioPlayerService.playAudioFromProgress(progress)
+  AudioMode --> TextMode : AudioPlayerService.pauseAndSavePosition(progress)
+}
+Reading : ReadingProgress.saveProgress(chapter.number, progress.currentPage, progress.audioPositionSec)
+
+state checkLevel <<choice>>
+
+Reading --> checkLevel : addExperience(exp)\n[progress.isChapterFinished == true && exp > 0]\n/ experience += exp
+
+checkLevel --> Reading : [checkLevelUp() == false]
+checkLevel --> LevelUp : [checkLevelUp() == true]
+
+state "LevelUp" as LevelUp {
+  LevelUp : entry / level += 1
+}
+
+LevelUp --> Reading : [continueReading == true]
+LevelUp --> Idle : [continueReading == false]
+
+Reading --> Idle : [continueReading == false]\n/ ReadingProgress.saveProgress(chapter.number, progress.currentPage, progress.audioPositionSec)
+@enduml

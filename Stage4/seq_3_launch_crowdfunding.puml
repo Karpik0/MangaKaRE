@@ -1,0 +1,59 @@
+@startuml
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Диаграмма последовательности 3: Прецедент «Запуск краудфандинга на написание главы» (включая А1 и А2)
+
+actor "Автор (Author)" as AuthUser
+boundary "WorkManagementMenu <<UI>>" as WorkMenuUI
+boundary "CampaignSettingsForm <<UI>>" as CampFormUI
+boundary "NotificationPanel <<UI>>" as NotifUI
+entity "Author" as AuthEnt
+control "CrowdfundingService <<service>>" as CFSvc
+entity "CrowdfundingCampaign" as CampEnt
+entity "Work" as WorkEnt
+
+AuthUser -> WorkMenuUI : openLaunchCrowdfundingForm()
+activate WorkMenuUI
+WorkMenuUI -> CampFormUI : show(work)
+deactivate WorkMenuUI
+activate CampFormUI
+
+loop campaignCreated == false && formAction != CANCEL
+    alt А1: formAction == CANCEL
+        AuthUser -> CampFormUI : cancel()
+    else formAction == SUBMIT
+        AuthUser -> CampFormUI : submit()
+        CampFormUI -> CFSvc : isSponsorContentEmpty(sponsorContentField)
+        activate CFSvc
+        CFSvc --> CampFormUI : isEmpty : boolean
+        deactivate CFSvc
+
+        alt А2: isEmpty == true
+            CampFormUI -> NotifUI : show("Необходимо указать дополнительный контент для спонсоров", 5)
+        else isEmpty == false && goalField > 0
+            CampFormUI -> AuthEnt : launchCrowdfunding(work, goalField, sponsorContentField)
+            activate AuthEnt
+            AuthEnt -> CFSvc : launchCampaign(author, work, goalField, sponsorContentField)
+            activate CFSvc
+
+            create CampEnt
+            CFSvc -> CampEnt : <<create>>(goalField, sponsorContentField)
+            activate CampEnt
+            CampEnt --> CFSvc : campaign : CrowdfundingCampaign
+            deactivate CampEnt
+
+            CFSvc -> WorkEnt : bindCampaign(campaign)
+
+            CFSvc --> AuthEnt : campaign : CrowdfundingCampaign
+            deactivate CFSvc
+            AuthEnt --> CampFormUI : campaign : CrowdfundingCampaign
+            deactivate AuthEnt
+
+            CampFormUI -> NotifUI : show("Сбор средств успешно запущен", 5)
+        end
+    end
+end
+deactivate CampFormUI
+@enduml

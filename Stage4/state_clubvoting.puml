@@ -1,0 +1,24 @@
+@startuml
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  ArrowColor Black
+}
+
+title Диаграмма состояний 3: Жизненный цикл объекта класса ClubVoting
+
+[*] --> Open : BookClub.startWorkVoting(works)\n[works != null && !works.isEmpty() && endDate > now]
+
+state "Open" as Open {
+  Open : {now < endDate}
+}
+
+Open --> Open : vote(reader, work)\n[now < endDate && candidateWorks.contains(work)]
+
+Open --> Closed : when(now >= endDate)
+
+state "Closed" as Closed {
+  Closed : {now >= endDate}
+  Closed : getSelectedWork() : Work
+}
+@enduml

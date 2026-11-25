@@ -1,0 +1,42 @@
+@startuml
+title Диаграмма активности 3: Прецедент «Создание книжного клуба» (включая А1 и А2)
+
+|Читатель (Reader)|
+start
+:MainMenu.openBookClubsSection();
+:MainMenu.clickCreateClub();
+
+|Система (ClubCreationForm & ClubService)|
+:ClubCreationForm.show();
+
+repeat
+  |Читатель (Reader)|
+  :ClubCreationForm.nameField = name;
+  ClubCreationForm.descriptionField = description;
+  ClubCreationForm.topicField = topic;
+  ClubCreationForm.selectedJoinType = joinType;
+
+  if (if (formAction == CANCEL)) then (true [А1])
+    :ClubCreationForm.cancel();
+    |Система (ClubCreationForm & ClubService)|
+    :clubs = ClubService.getClubs();
+    stop
+  else (else)
+    |Читатель (Reader)|
+    :ClubCreationForm.submit();
+    |Система (ClubCreationForm & ClubService)|
+    :isTaken = ClubService.isNameTaken(nameField);
+
+    if (if (isTaken == true)) then (true [А2])
+      :NotificationPanel.show("Клуб с таким названием уже существует", 5);
+    else (else)
+      :club = Reader.createClub(nameField, descriptionField, topicField, selectedJoinType);
+      :club = ClubService.createClub(reader, nameField, descriptionField, topicField, selectedJoinType);
+      :club.assignAdministrator(reader);
+      :club.addMember(reader);
+      :NotificationPanel.show("Клуб был создан успешно", 5);
+    endif
+  endif
+repeat while (while (isTaken == true)) is (true) not (false)
+stop
+@enduml

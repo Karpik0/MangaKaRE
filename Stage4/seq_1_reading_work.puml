@@ -1,0 +1,175 @@
+@startuml
+autonumber
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+
+title Диаграмма последовательности 1: Прецедент «Чтение произведения» (включая А1–А7)
+
+actor "Читатель (Reader)" as User
+boundary "CatalogPage <<UI>>" as CatUI
+control "Catalog <<service>>" as CatSvc
+boundary "WorkPage <<UI>>" as WorkUI
+boundary "NotificationPanel <<UI>>" as NotifUI
+entity "Reader" as ReaderEnt
+entity "Work" as WorkEnt
+entity "PaidContentSettings" as PaidSet
+boundary "ReadingScreen <<UI>>" as ReadUI
+entity "ReadingProgress" as ProgEnt
+entity "TableOfContents" as TOCEnt
+entity "Chapter" as ChapEnt
+control "AudioPlayerService <<service>>" as AudioSvc
+control "OfflineStorageService <<service>>" as OfflineSvc
+control "AnalyticsService <<service>>" as StatSvc
+
+User -> CatUI : openCatalog()
+activate CatUI
+
+opt А1: catalogAction == FILTER
+    User -> CatUI : applyFilter(genre, status, rating)
+    CatUI -> CatSvc : filterWorks(genre, status, rating)
+    activate CatSvc
+    CatSvc --> CatUI : works : List<Work>
+    deactivate CatSvc
+end
+
+opt А2: catalogAction == SEARCH
+    User -> CatUI : searchByQuery(query)
+    CatUI -> CatSvc : findWorksByQuery(query)
+    activate CatSvc
+    CatSvc --> CatUI : works : List<Work>
+    deactivate CatSvc
+end
+
+User -> CatUI : selectWork(workId)
+CatUI -> WorkUI : showDescription()
+deactivate CatUI
+activate WorkUI
+
+loop pageAction != READ
+    alt А3: pageAction == ADD_TO_FAVORITES
+        User -> WorkUI : clickAddToFavorites()
+        WorkUI -> ReaderEnt : addToFavorites(work)
+    else А4: pageAction == VIEW_REVIEWS
+        User -> WorkUI : showReviews()
+    else А4: pageAction == VIEW_COMMENTS
+        User -> WorkUI : showComments()
+    else А6: pageAction == DOWNLOAD_OFFLINE
+        User -> WorkUI : clickDownloadChapters(chapters)
+        WorkUI -> OfflineSvc : downloadChapters(chapters)
+    end
+end
+
+User -> WorkUI : clickRead()
+
+alt progress != null
+    WorkUI -> WorkEnt : getChapter(progress.currentChapter)
+    activate WorkEnt
+    WorkEnt --> WorkUI : chapter : Chapter
+    deactivate WorkEnt
+else progress == null
+    WorkUI -> WorkEnt : getFirstChapter()
+    activate WorkEnt
+    WorkEnt --> WorkUI : chapter : Chapter
+    deactivate WorkEnt
+    WorkUI -> ProgEnt : <<create>>()
+    activate ProgEnt
+    ProgEnt --> WorkUI : progress : ReadingProgress
+    deactivate ProgEnt
+end
+
+WorkUI -> PaidSet : hasAccess(reader, chapter)
+activate PaidSet
+PaidSet --> WorkUI : accessGranted : boolean
+deactivate PaidSet
+
+opt А7: accessGranted == false
+    WorkUI -> NotifUI : show("Доступ к платной главе ограничен", 5)
+    opt obtainAccess == true
+        alt accessType == SUBSCRIPTION
+            User -> ReaderEnt : subscribe(author)
+        else accessType == CROWDFUNDING
+            User -> ReaderEnt : contributeToCampaign(campaign, amount)
+        end
+        WorkUI -> PaidSet : hasAccess(reader, chapter)
+        activate PaidSet
+        PaidSet --> WorkUI : accessGranted : boolean
+        deactivate PaidSet
+    end
+end
+
+opt accessGranted == true
+    WorkUI -> ReaderEnt : readWork(work)
+    WorkUI -> ReadUI : openAtProgress(progress)
+    activate ReadUI
+
+    loop continueReading == true
+        opt А6: downloadInReader == true
+            ReadUI -> OfflineSvc : downloadChapters(chapters)
+        end
+
+        opt selectFromTOC == true
+            User -> ReadUI : selectChapterFromTOC(chapterNumber)
+            ReadUI -> TOCEnt : goToChapter(chapterNumber)
+            activate TOCEnt
+            TOCEnt --> ReadUI : chapter : Chapter
+            deactivate TOCEnt
+        end
+
+        alt isAudioMode == false
+            User -> ReadUI : nextPage()
+            ReadUI -> ChapEnt : getPage(progress.currentPage)
+            activate ChapEnt
+            ChapEnt --> ReadUI : pageText : String
+            deactivate ChapEnt
+            ReadUI -> ProgEnt : saveProgress(chapter.number, progress.currentPage, progress.audioPositionSec)
+        else А5: isAudioMode == true
+            User -> ReadUI : toggleAudioMode()
+            ReadUI -> AudioSvc : playAudioFromProgress(progress)
+            activate AudioSvc
+            User -> ReadUI : toggleAudioMode()
+            ReadUI -> AudioSvc : pauseAndSavePosition(progress)
+            AudioSvc -> ProgEnt : saveProgress(chapter.number, progress.currentPage, progress.audioPositionSec)
+            deactivate AudioSvc
+        end
+
+        opt А6: isOffline == true
+            ReadUI -> OfflineSvc : saveLocalProgress(progress)
+        end
+
+        opt progress.isChapterFinished == true
+            ReadUI -> StatSvc : recordReading(chapter, true)
+            ReadUI -> ReaderEnt : addExperience(exp)
+            ReadUI -> ReaderEnt : checkLevelUp()
+            activate ReaderEnt
+            ReaderEnt --> ReadUI : levelUpStatus : boolean
+            deactivate ReaderEnt
+
+            ReadUI -> WorkEnt : getChapter(chapter.number + 1)
+            activate WorkEnt
+            WorkEnt --> ReadUI : nextChapter : Chapter
+            deactivate WorkEnt
+
+            opt nextChapter != null
+                ReadUI -> PaidSet : hasAccess(reader, nextChapter)
+                activate PaidSet
+                PaidSet --> ReadUI : nextAccessGranted : boolean
+                deactivate PaidSet
+
+                opt А7: nextAccessGranted == false
+                    ReadUI -> NotifUI : show("Доступ к следующей главе ограничен", 5)
+                end
+            end
+        end
+    end
+
+    User -> ReadUI : exitReading()
+    alt А6: isOffline == true
+        ReadUI -> OfflineSvc : saveLocalProgress(progress)
+    else isOffline == false
+        ReadUI -> ProgEnt : saveProgress(chapter.number, progress.currentPage, progress.audioPositionSec)
+        ReadUI -> OfflineSvc : syncWithServer(progress)
+    end
+    deactivate ReadUI
+end
+deactivate WorkUI
+@enduml

@@ -1,0 +1,65 @@
+@startuml
+title Диаграмма активности 2: Прецедент «Покупка товара в магазине» (включая А1–А4)
+
+|Читатель (Reader)|
+start
+:ShopPage.show(reader);
+
+|Система (ShopPage, PurchaseService, Wallet)|
+:balance = Wallet.getBalance();
+
+|Читатель (Reader)|
+:ShopPage.selectCategory(category);
+
+|Система (ShopPage, PurchaseService, Wallet)|
+:products = Shop.getProducts(category);
+
+|Читатель (Reader)|
+:ShopPage.selectProduct(product);
+
+|Система (ShopPage, PurchaseService, Wallet)|
+:isAvailable = PurchaseService.checkAvailability(product);
+
+if (if (isAvailable == false)) then (true [А1])
+  :NotificationPanel.show("Тираж карточки исчерпан", 5);
+  |Читатель (Reader)|
+  if (if (searchSecondaryMarket == true)) then (true)
+    |Система (ShopPage, PurchaseService, Wallet)|
+    :listings = CardMarketService.getListings();
+  else (else)
+  endif
+  stop
+else (else)
+  |Читатель (Reader)|
+  :ShopPage.clickBuy();
+
+  |Система (ShopPage, PurchaseService, Wallet)|
+  :hasFunds = PurchaseService.checkFunds(reader, product);
+
+  if (if (hasFunds == false)) then (true [А2])
+    :NotificationPanel.show("Недостаточно внутренней валюты", 5);
+    stop
+  else (else)
+    :purchase = Reader.buyProduct(product);
+    :Wallet.deduct(product.price);
+    :product.deliverTo(reader);
+    :balance = Wallet.getBalance();
+    :NotificationPanel.show("Покупка успешна", 5);
+  endif
+endif
+
+|Читатель (Reader)|
+if (if (product instanceof ProfileItem && equipItem == true)) then (true [А3])
+  :placed = Reader.placeItemInRoom(product);
+  |Система (ShopPage, PurchaseService, Wallet)|
+  :VirtualRoom.placeItem(product);
+  |Читатель (Reader)|
+elseif (else if (product instanceof CollectibleCard && sellCard == true)) then (true [А4])
+  |Система (ShopPage, PurchaseService, Wallet)|
+  :listing = CardMarketService.putOnSale(reader, product, saleType);
+  |Читатель (Reader)|
+else (else)
+endif
+
+stop
+@enduml
