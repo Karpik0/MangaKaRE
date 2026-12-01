@@ -12,31 +12,31 @@ start
 repeat
   |Читатель (Reader)|
   :ClubCreationForm.nameField = name;
-  ClubCreationForm.descriptionField = description;
-  ClubCreationForm.topicField = topic;
-  ClubCreationForm.selectedJoinType = joinType;
+  :ClubCreationForm.descriptionField = description;
+  :ClubCreationForm.topicField = topic;
+  :ClubCreationForm.selectedJoinType = joinType;
 
-  if (if (formAction == CANCEL)) then (true [А1])
+  if (formAction == CANCEL) then (да [А1])
     :ClubCreationForm.cancel();
     |Система (ClubCreationForm & ClubService)|
     :clubs = ClubService.getClubs();
+    :BookClubsSection.show(clubs);
     stop
-  else (else)
+  else (нет)
     |Читатель (Reader)|
     :ClubCreationForm.submit();
     |Система (ClubCreationForm & ClubService)|
     :isTaken = ClubService.isNameTaken(nameField);
 
-    if (if (isTaken == true)) then (true [А2])
+    if (isTaken) then (да [А2])
       :NotificationPanel.show("Клуб с таким названием уже существует", 5);
-    else (else)
-      :club = Reader.createClub(nameField, descriptionField, topicField, selectedJoinType);
+    else (нет)
       :club = ClubService.createClub(reader, nameField, descriptionField, topicField, selectedJoinType);
       :club.assignAdministrator(reader);
       :club.addMember(reader);
       :NotificationPanel.show("Клуб был создан успешно", 5);
     endif
   endif
-repeat while (while (isTaken == true)) is (true) not (false)
+repeat while (isTaken) is (да, повторить) not (нет, выйти)
 stop
 @enduml
