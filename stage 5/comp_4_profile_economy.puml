@@ -1,0 +1,125 @@
+@startuml
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam roundcorner 0
+skinparam padding 10
+skinparam ranksep 100
+skinparam nodesep 85
+skinparam defaultFontColor #222222
+skinparam ArrowColor #555555
+skinparam ArrowFontColor #222222
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  FontStyle bold
+}
+skinparam component {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+skinparam interface {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+
+rectangle "GUI (Frontend)" {
+  component ClubCreationForm
+  component WorkPage
+  component ReadingScreen
+  component ShopPage
+
+  ClubCreationForm -[hidden]right- WorkPage
+  WorkPage -[hidden]right- ReadingScreen
+  ReadingScreen -[hidden]right- ShopPage
+}
+
+rectangle "External Consumers" {
+  component "BookClubs" as ClubsConsumer
+  component "ShopCardMarket" as ShopConsumer
+  component "CrowdfundingMonetization" as CrowdConsumer
+
+  ClubsConsumer -[hidden]right- ShopConsumer
+  ShopConsumer -[hidden]right- CrowdConsumer
+}
+
+ShopPage -[hidden]right- ClubsConsumer
+
+interface IReaderCommunity
+interface IReaderReading
+interface IReaderPayments
+interface IReaderProgression
+interface IReaderInventory
+interface IReaderWallet
+
+IReaderCommunity -[hidden]right- IReaderReading
+IReaderReading -[hidden]right- IReaderPayments
+IReaderPayments -[hidden]right- IReaderProgression
+IReaderProgression -[hidden]right- IReaderInventory
+IReaderInventory -[hidden]right- IReaderWallet
+
+ClubCreationForm -(0- IReaderCommunity : use
+
+WorkPage -(0- IReaderReading : use
+WorkPage -(0- IReaderPayments : use
+
+ReadingScreen -(0- IReaderReading : use
+ReadingScreen -(0- IReaderProgression : use
+
+ShopPage -(0- IReaderPayments : use
+ShopPage -(0- IReaderInventory : use
+ShopPage -(0- IReaderWallet : use
+
+ClubsConsumer -(0- IReaderProgression : use
+ShopConsumer -(0- IReaderInventory : use
+ShopConsumer -(0- IReaderWallet : use
+CrowdConsumer -(0- IReaderWallet : use
+
+rectangle "Profile & Economy: ReaderProfile (Backend Logic)" {
+  component ReaderProfile
+}
+
+IReaderCommunity -- ReaderProfile
+IReaderReading -- ReaderProfile
+IReaderPayments -- ReaderProfile
+IReaderProgression -- ReaderProfile
+IReaderInventory -- ReaderProfile
+IReaderWallet -- ReaderProfile
+
+interface IWorkContent
+interface IContentAccess
+interface IClubManagement
+interface ICampaignManagement
+interface IAuthorSupport
+interface IPurchase
+
+IWorkContent -[hidden]right- IContentAccess
+IContentAccess -[hidden]right- IClubManagement
+IClubManagement -[hidden]right- ICampaignManagement
+ICampaignManagement -[hidden]right- IAuthorSupport
+IAuthorSupport -[hidden]right- IPurchase
+
+ReaderProfile -(0- IWorkContent : use
+ReaderProfile -(0- IContentAccess : use
+ReaderProfile -(0- IClubManagement : use
+ReaderProfile -(0- ICampaignManagement : use
+ReaderProfile -(0- IAuthorSupport : use
+ReaderProfile -(0- IPurchase : use
+
+rectangle "External Providers" {
+  component CatalogReading
+  component "BookClubs" as ClubsProvider
+  component "CrowdfundingMonetization" as CrowdProvider
+  component "ShopCardMarket" as ShopProvider
+
+  CatalogReading -[hidden]right- ClubsProvider
+  ClubsProvider -[hidden]right- CrowdProvider
+  CrowdProvider -[hidden]right- ShopProvider
+}
+
+IWorkContent -- CatalogReading
+IContentAccess -- CatalogReading
+IClubManagement -- ClubsProvider
+ICampaignManagement -- CrowdProvider
+IAuthorSupport -- CrowdProvider
+IPurchase -- ShopProvider
+@enduml

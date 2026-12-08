@@ -1,0 +1,103 @@
+@startuml
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam roundcorner 0
+skinparam padding 10
+skinparam ranksep 100
+skinparam nodesep 95
+skinparam defaultFontColor #222222
+skinparam ArrowColor #555555
+skinparam ArrowFontColor #222222
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  FontStyle bold
+}
+skinparam component {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+skinparam interface {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+
+rectangle "GUI (Frontend)" {
+  component MainMenu
+  component ClubCreationForm
+  component CampaignSettingsForm
+
+  MainMenu -[hidden]right- ClubCreationForm
+  ClubCreationForm -[hidden]right- CampaignSettingsForm
+}
+
+rectangle "External Consumers" {
+  component "ReaderProfile" as ProfileConsumer
+  component "CatalogReading" as CatalogConsumer
+  component PublishingAnalytics
+
+  ProfileConsumer -[hidden]right- CatalogConsumer
+  CatalogConsumer -[hidden]right- PublishingAnalytics
+}
+
+CampaignSettingsForm -[hidden]right- ProfileConsumer
+
+interface IClubActivity
+interface IClubManagement
+interface IAuthorSupport
+interface ICampaignManagement
+
+IClubActivity -[hidden]right- IClubManagement
+IClubManagement -[hidden]right- IAuthorSupport
+IAuthorSupport -[hidden]right- ICampaignManagement
+
+MainMenu -(0- IClubActivity : use
+ClubCreationForm -(0- IClubManagement : use
+CampaignSettingsForm -(0- ICampaignManagement : use
+
+ProfileConsumer -(0- IClubManagement : use
+ProfileConsumer -(0- IAuthorSupport : use
+ProfileConsumer -(0- ICampaignManagement : use
+
+CatalogConsumer -(0- IAuthorSupport : use
+CatalogConsumer -(0- ICampaignManagement : use
+PublishingAnalytics -(0- ICampaignManagement : use
+
+rectangle "Community & Monetization (Backend Logic)" {
+  component BookClubs
+  component CrowdfundingMonetization
+
+  BookClubs -[hidden]right- CrowdfundingMonetization
+}
+
+IClubActivity -- BookClubs
+IClubManagement -- BookClubs
+IAuthorSupport -- CrowdfundingMonetization
+ICampaignManagement -- CrowdfundingMonetization
+
+interface ICatalogSearch
+interface IContentAccess
+interface IReaderProgression
+interface IReaderWallet
+
+ICatalogSearch -[hidden]right- IContentAccess
+IContentAccess -[hidden]right- IReaderProgression
+IReaderProgression -[hidden]right- IReaderWallet
+
+BookClubs -(0- ICatalogSearch : use
+BookClubs -(0- IReaderProgression : use
+CrowdfundingMonetization -(0- IContentAccess : use
+CrowdfundingMonetization -(0- IReaderWallet : use
+
+rectangle "External Providers" {
+  component "CatalogReading" as CatalogProvider
+  component "ReaderProfile" as ProfileProvider
+
+  CatalogProvider -[hidden]right- ProfileProvider
+}
+
+ICatalogSearch -- CatalogProvider
+IContentAccess -- CatalogProvider
+IReaderProgression -- ProfileProvider
+IReaderWallet -- ProfileProvider
+@enduml

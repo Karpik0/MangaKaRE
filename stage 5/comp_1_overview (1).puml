@@ -1,0 +1,105 @@
+@startuml
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam roundcorner 0
+skinparam padding 10
+skinparam ranksep 95
+skinparam nodesep 85
+skinparam defaultFontColor #222222
+skinparam ArrowColor #555555
+skinparam ArrowFontColor #222222
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  FontStyle bold
+}
+skinparam component {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+skinparam interface {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+
+interface IGUI
+
+rectangle "GUI (Frontend)" {
+  component UIModules
+  interface INotification
+  component UICore
+  interface IAudioPlayer
+  interface IOfflineStorage
+  component AudioPlayer
+  component OfflineStorage
+
+  IAudioPlayer -[hidden]right- IOfflineStorage
+  AudioPlayer -[hidden]right- OfflineStorage
+
+  UIModules -(0- INotification : use
+  INotification -- UICore
+  UICore -(0- IAudioPlayer : use
+  UICore -(0- IOfflineStorage : use
+  IAudioPlayer -- AudioPlayer
+  IOfflineStorage -- OfflineStorage
+}
+
+IGUI -- UICore
+
+interface IRestAPI
+
+UIModules -(0- IRestAPI : use
+UICore -(0- IRestAPI : use
+AudioPlayer -(0- IRestAPI : use
+OfflineStorage -(0- IRestAPI : use
+
+rectangle "API Gateway" {
+  component APIGateway
+}
+
+IRestAPI -- APIGateway
+
+interface IContentAPI
+interface ICommunityAPI
+interface IProfileEconomyAPI
+
+IContentAPI -[hidden]right- ICommunityAPI
+ICommunityAPI -[hidden]right- IProfileEconomyAPI
+
+APIGateway -(0- IContentAPI : use
+APIGateway -(0- ICommunityAPI : use
+APIGateway -(0- IProfileEconomyAPI : use
+
+rectangle "Server (Backend Logic)" {
+  component ContentReading
+  component CommunityMonetization
+  component ProfileEconomy
+
+  ContentReading -[hidden]right- CommunityMonetization
+  CommunityMonetization -[hidden]right- ProfileEconomy
+}
+
+IContentAPI -- ContentReading
+ICommunityAPI -- CommunityMonetization
+IProfileEconomyAPI -- ProfileEconomy
+
+interface IFileStorage
+interface IDataAccess
+
+IFileStorage -[hidden]right- IDataAccess
+
+ContentReading -(0- IFileStorage : use
+ContentReading -(0- IDataAccess : use
+CommunityMonetization -(0- IDataAccess : use
+ProfileEconomy -(0- IDataAccess : use
+
+rectangle "Data Access" {
+  component ObjectStorage
+  component DBMS
+
+  ObjectStorage -[hidden]right- DBMS
+}
+
+IFileStorage -- ObjectStorage
+IDataAccess -- DBMS
+@enduml

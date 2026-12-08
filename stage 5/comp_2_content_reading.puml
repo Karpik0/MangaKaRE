@@ -1,0 +1,111 @@
+@startuml
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam roundcorner 0
+skinparam padding 10
+skinparam ranksep 100
+skinparam nodesep 85
+skinparam defaultFontColor #222222
+skinparam ArrowColor #555555
+skinparam ArrowFontColor #222222
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  FontStyle bold
+}
+skinparam component {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+skinparam interface {
+  BackgroundColor #F2F2F2
+  BorderColor #666666
+}
+
+rectangle "GUI (Frontend)" {
+  component WorkManagementMenu
+  component ReadingScreen
+  component WorkPage
+  component CatalogPage
+
+  WorkManagementMenu -[hidden]right- ReadingScreen
+  ReadingScreen -[hidden]right- WorkPage
+  WorkPage -[hidden]right- CatalogPage
+}
+
+rectangle "External Consumers" {
+  component ReaderProfile
+  component "CrowdfundingMonetization" as CrowdConsumer
+  component BookClubs
+
+  ReaderProfile -[hidden]right- CrowdConsumer
+  CrowdConsumer -[hidden]right- BookClubs
+}
+
+CatalogPage -[hidden]right- ReaderProfile
+
+interface IPublisherTools
+interface IPublication
+interface IAnalytics
+interface IWorkContent
+interface IContentAccess
+interface ICatalogSearch
+
+IPublisherTools -[hidden]right- IPublication
+IPublication -[hidden]right- IAnalytics
+IAnalytics -[hidden]right- IWorkContent
+IWorkContent -[hidden]right- IContentAccess
+IContentAccess -[hidden]right- ICatalogSearch
+
+WorkManagementMenu -(0- IPublisherTools : use
+WorkManagementMenu -(0- IPublication : use
+WorkManagementMenu -(0- IAnalytics : use
+
+ReadingScreen -(0- IAnalytics : use
+ReadingScreen -(0- IWorkContent : use
+ReadingScreen -(0- IContentAccess : use
+
+WorkPage -(0- IWorkContent : use
+WorkPage -(0- IContentAccess : use
+
+CatalogPage -(0- ICatalogSearch : use
+
+ReaderProfile -(0- IWorkContent : use
+ReaderProfile -(0- IContentAccess : use
+CrowdConsumer -(0- IContentAccess : use
+BookClubs -(0- ICatalogSearch : use
+
+rectangle "Content & Reading (Backend Logic)" {
+  component PublishingAnalytics
+  component CatalogReading
+
+  PublishingAnalytics -[hidden]right- CatalogReading
+}
+
+IPublisherTools -- PublishingAnalytics
+IPublication -- PublishingAnalytics
+IAnalytics -- PublishingAnalytics
+
+IWorkContent -0)- PublishingAnalytics : use
+IContentAccess -0)- PublishingAnalytics : use
+
+IWorkContent -- CatalogReading
+IContentAccess -- CatalogReading
+ICatalogSearch -- CatalogReading
+
+interface ICampaignManagement
+interface IAuthorSupport
+
+ICampaignManagement -[hidden]right- IAuthorSupport
+
+PublishingAnalytics -(0- ICampaignManagement : use
+CatalogReading -(0- ICampaignManagement : use
+CatalogReading -(0- IAuthorSupport : use
+
+rectangle "External Providers" {
+  component "CrowdfundingMonetization" as CrowdProvider
+}
+
+ICampaignManagement -- CrowdProvider
+IAuthorSupport -- CrowdProvider
+@enduml
