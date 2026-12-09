@@ -1,0 +1,156 @@
+@startuml
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam ranksep 50
+skinparam nodesep 35
+skinparam wrapWidth 240
+skinparam ArrowColor Black
+skinparam node {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam artifact {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam database {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam storage {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam folder {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam note {
+  BackgroundColor White
+  BorderColor Black
+}
+
+title Диаграмма развёртывания: система MangaKaRE 
+' ============================================================
+' 1. Клиентское устройство
+' ============================================================
+node "Устройство пользователя\n(ПК, смартфон, планшет)" <<device>> as Client {
+  node "Веб-браузер / мобильное приложение" <<executionEnvironment>> as ClientEnv {
+    artifact "ui-core.js\n(MainMenu, NotificationPanel,\nCatalogPage, WorkPage, ReadingScreen)" <<artifact>> as ArtUICore
+    artifact "ui-modules.js\n(ClubCreationForm, WorkManagementMenu,\nCampaignSettingsForm, ShopPage)" <<artifact>> as ArtUIMod
+    artifact "audio-player.js\n(AudioPlayerService)" <<artifact>> as ArtAudio
+    artifact "offline-storage.js\n(OfflineStorageService)" <<artifact>> as ArtOffline
+    artifact "offline.conf\n{localPath = каталог устройства}" <<deployment spec>> as SpecOffline
+  }
+}
+
+' ============================================================
+' 2. Веб-сервер
+' ============================================================
+node "Веб-сервер" <<device>> as Web {
+  node "HTTP-сервер / балансировщик нагрузки" <<executionEnvironment>> as WebEnv {
+    artifact "web-ui-bundle\n(статические файлы веб-интерфейса)" <<artifact>> as ArtStatic
+    artifact "api-gateway\n(маршрутизация REST-запросов)" <<artifact>> as ArtGw
+    artifact "gateway.conf\n{маршрут /api -> сервер приложений}" <<deployment spec>> as SpecGw
+  }
+}
+
+' ============================================================
+' 3. Сервер приложений (2 ряда по 3 модуля для компактности на A4)
+' ============================================================
+node "Сервер приложений" <<device>> as App {
+  node "Application Server" <<executionEnvironment>> as AppEnv {
+    artifact "catalog-reading.jar\n(Catalog, Work, Chapter, TableOfContents,\nPaidContentSettings,\nReview, Comment, WorkFormat)" <<artifact>> as ArtCat
+    artifact "reader-profile.jar\n(Reader, ReadingProgress, Wallet,\nInventory, VirtualRoom, Quest,\nDirectMessage)" <<artifact>> as ArtProfile
+    artifact "crowdfunding-monetization.jar\n(CrowdfundingService, CrowdfundingCampaign,\nContribution, Subscription, Donation)" <<artifact>> as ArtCrowd
+
+    artifact "book-clubs.jar\n(ClubService, BookClub, ClubVoting,\nGroupReadingSchedule, ClubSharedGoal,\nClubDiscussionThread, JoinType)" <<artifact>> as ArtClubs
+    artifact "publishing-analytics.jar\n(PublicationService, Author, Publisher,\nAnalyticsService, WorkAnalytics, ChapterStatistics)\n{concurrencyMode = пул потоков}" <<artifact>> as ArtPub
+    artifact "shop-market.jar\n(Shop, PurchaseService, Purchase, Product,\nCollectibleCard, ProfileItem, ChatItem, ExtraFeature,\nCardMarketService, CardListing, ProductCategory, SaleType)" <<artifact>> as ArtShop
+    artifact "shop.conf\n{currency = coins}" <<deployment spec>> as SpecShop
+  }
+}
+
+' ============================================================
+' 4. Сервер базы данных
+' ============================================================
+database "Сервер базы данных" <<device>> as DbSrv {
+  node "СУБД" <<executionEnvironment>> as Dbms {
+    artifact "Схема «Контент»\n(произведения, главы, отзывы,\nкомментарии, авторы, издатели)" <<database schema>> as DbContent
+    artifact "Схема «Читатели»\n(читатели, прогресс чтения, кошелёк,\nинвентарь, комната, задания)" <<database schema>> as DbReaders
+    artifact "Схема «Клубы»\n(клубы, голосования, графики,\nцели, обсуждения)" <<database schema>> as DbClubs
+    artifact "Схема «Монетизация и магазин»\n(кампании, взносы, подписки, донаты,\nтовары, покупки, лоты карточек)" <<database schema>> as DbCommerce
+    artifact "Схема «Аналитика»\n(статистика чтений и отвала по главам)" <<database schema>> as DbAnalytics
+  }
+}
+
+' ============================================================
+' 5. Файловое хранилище
+' ============================================================
+storage "Файловое хранилище" <<device>> as Files {
+  node "Объектное хранилище (S3)" <<executionEnvironment>> as FilesEnv {
+    folder "chapters/\n(страницы глав, Chapter.pages)" as DirChapters
+    folder "covers/\n(обложки, Author.generateDraftCover())" as DirCovers
+  }
+}
+
+' ============================================================
+' Физические связи между узлами
+' ============================================================
+Client -down- Web : HTTPS
+Web -down- App : HTTP / REST (JSON)
+App -down- DbSrv : JDBC / SQL (TCP)
+App -right- Files : S3 API
+
+' ============================================================
+' Зависимости между артефактами
+' ============================================================
+' --- Клиент и Веб-сервер ---
+ArtUIMod ..> ArtUICore
+ArtUICore ..> ArtAudio
+ArtUICore ..> ArtOffline
+SpecOffline ..> ArtOffline
+SpecGw ..> ArtGw
+SpecGw ..> ArtStatic
+
+' --- Сервер приложений ---
+ArtCat ..> ArtProfile
+ArtCat ..> ArtCrowd
+ArtProfile ..> ArtCat
+ArtProfile ..> ArtCrowd
+ArtProfile ..> ArtClubs
+ArtProfile ..> ArtShop
+ArtCrowd ..> ArtPub
+ArtClubs ..> ArtCat
+ArtClubs ..> ArtProfile
+ArtPub ..> ArtCat
+ArtPub ..> ArtCrowd
+ArtCrowd ..> ArtCat
+ArtCrowd ..> ArtProfile
+ArtShop ..> ArtProfile
+SpecShop ..> ArtShop
+
+' ============================================================
+' Узкие места и рекомендации по реконфигурации
+' ============================================================
+note bottom of DbSrv
+  <b>Узкое место 1: сервер БД.</b>
+  Все 5 схем на одном узле; чтение каталога
+  и сохранение ReadingProgress идут на каждой
+  странице. Решение: read-replica и кэш каталога.
+end note
+
+note bottom of Files
+  <b>Узкое место 2: файловое хранилище.</b>
+  Основной исходящий трафик — отдача страниц
+  глав (chapters/). Решение: CDN перед S3.
+end note
+
+note right of App
+  <b>Узкое место 3: сервер приложений.</b>
+  Единая точка входа; самая частая запись —
+  AnalyticsService.recordReading().
+  Решение: несколько экземпляров за
+  балансировщиком + очередь для аналитики.
+end note
+@enduml
